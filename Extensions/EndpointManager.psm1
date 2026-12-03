@@ -2503,7 +2503,7 @@ function local:Start-ImportApp
             {
                 $obj = Invoke-GraphRequest -Url "/deviceAppManagement/mobileApps/$($obj.id)" -ODataMetadata "Minimal"
                 $fullPath = $pkgPath + "\$($obj.displayName)_$($obj.id)_$($obj.committedContentVersion).json"
-                $jsonEncryptionInfo | Out-File -FilePath $fullPath -Force -Encoding utf8
+                $jsonEncryptionInfo | Out-File -LiteralPath $fullPath -Force -Encoding utf8
             }
         }
     }
@@ -2723,7 +2723,7 @@ function Add-DetailExtensionApplications
                 if([IO.File]::Exists($fullPath))
                 {
                     Write-Status "Decrypting file"
-                    $encryptionInfo = ConvertFrom-Json (Get-Content -Path $fullPath -Raw)
+                    $encryptionInfo = ConvertFrom-Json (Get-Content -LiteralPath $fullPath -Raw)
                     if($encryptionInfo.fileEncryptionInfo)
                     {
                         $encryptionInfo = $encryptionInfo.fileEncryptionInfo
@@ -2876,7 +2876,16 @@ function Start-PostExportApplications
         $encryptionSource = Get-SettingValue "EMIntuneAppDownloadFolder" (Get-SettingValue "EMIntuneAppPackages")
         $pkgPath = $path 
 
-        if($pkgPath)
+        if(-not $obj.committedContentVersion)
+        {
+            # Microsoft 365 Apps, WinGet, store and web apps etc. have no content file
+            Write-Log "$($obj.displayName) has no app content to export"
+        }
+        elseif(-not $encryptionSource)
+        {
+            Write-Log "Could not export the app content for $($obj.displayName). App download folder or Intune app packages folder is not set in Settings, so there is no encryption file to decrypt the content with" 2
+        }
+        elseif($pkgPath)
         {
             Write-Status "Download file"
 
@@ -2890,7 +2899,7 @@ function Start-PostExportApplications
                 if([IO.File]::Exists($exportFile))
                 {
                     Write-Status "Decrypting file"
-                    $encryptionInfo = ConvertFrom-Json (Get-Content -Path $encryptionFile -Raw)
+                    $encryptionInfo = ConvertFrom-Json (Get-Content -LiteralPath $encryptionFile -Raw)
                     if($encryptionInfo.fileEncryptionInfo)
                     {
                         $encryptionInfo = $encryptionInfo.fileEncryptionInfo
@@ -2906,7 +2915,7 @@ function Start-PostExportApplications
             }
             else
             {
-                Write-Log "Could not find encryption file"
+                Write-Log "Could not find an encryption file for $($obj.displayName) in $encryptionSource. App content can only be exported for apps uploaded with this tool while Save Encryption File was turned on" 2
             }
         }
     }
